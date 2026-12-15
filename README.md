@@ -156,7 +156,13 @@ Untuk mencoba *mapping* langsung memakai kamera **ZED 2i** via USB (dipegang tan
   ros2 launch robot_patrol_nav zed_direct_mapping.launch.py handheld:=true use_viz:=true
   ```
   *(Jika `rtabmap_viz` berat, ubah `use_viz:=false` dan buka RViz2 di Terminal 2. Jika memakai `zed-ros2-wrapper` v4 lama, tambahkan `zed_wrapper_v5:=false`.)*
-* **Terminal 2 *(Opsional)* — Pantau di RViz2:**
+
+  Terminal 2 - jalankan ini di dalam zed_ws
+  ```bash
+  source ~/zed_ws/install/setup.bash ros2 launch zed_wrapper zed_camera.launch.py camera_model:=zed2i
+  ```
+
+* **Terminal 3 *(Opsional)* — Pantau di RViz2:**
   ```bash
   cd ~/Documents/robot_patrol && source install/setup.bash
   ros2 launch robot_patrol_nav rviz.launch.py use_sim_time:=false

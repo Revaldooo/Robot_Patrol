@@ -47,8 +47,8 @@ rtabmap:
     Vis/MaxFeatures: '300'
     Rtabmap/LoopThr: '0.15'         # Ambang keyakinan loop closure lebih ketat (default 0.11)
     RGBD/OptimizeMaxError: '1.0'    # Tolak loop closure yang memaksa posisi lompat jauh (>1m error)
-    Rtabmap/DetectionRate: '1.0'    # Rekam max 1.0 Hz agar node tidak menumpuk & mencegah OOM (-9)
+    Rtabmap/DetectionRate: '2.0'    # Rekam max 2.0 Hz untuk uji coba skala kecil
     RGBD/NeighborLinkRefining: 'false' # Gunakan odometry EKF langsung agar stabil di aspal polos
     RGBD/ProximityBySpace: 'true'
-    RGBD/AngularUpdate: '0.30'      # Tambah node tiap belok ~17 deg
-    RGBD/LinearUpdate: '0.80'       # Tambah node tiap maju 80 cm
+    RGBD/AngularUpdate: '0.15'      # Tambah node tiap belok ~8.5 deg
+    RGBD/LinearUpdate: '0.20'       # Tambah node tiap maju 20 cm
