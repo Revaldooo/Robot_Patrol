@@ -14,13 +14,22 @@ def _select_odom_and_rtabmap(context, *args, **kwargs):
     use_sim_time = LaunchConfiguration('use_sim_time')
     use_razor_imu = LaunchConfiguration('use_razor_imu').perform(context).lower() == 'true'
     use_ground_truth = LaunchConfiguration('use_ground_truth_odom').perform(context).lower() == 'true'
+    use_viz = LaunchConfiguration('use_viz')
     database_path = LaunchConfiguration('database_path')
     is_sim = use_sim_time.perform(context).lower() == 'true'
+    zed_v5 = LaunchConfiguration('zed_wrapper_v5').perform(context).lower() == 'true'
 
     rtabmap_params = os.path.join(pkg_dir, 'config', 'rtabmap_params.yaml')
+    if (not is_sim) and zed_v5:
+        rgb_topic = '/zed/zed_node/rgb/color/rect/image'
+        info_topic = '/zed/zed_node/rgb/color/rect/camera_info'
+    else:
+        rgb_topic = '/zed/zed_node/rgb/image_rect_color'
+        info_topic = '/zed/zed_node/rgb/camera_info'
+
     remappings = [
-        ('rgb/image', '/zed/zed_node/rgb/image_rect_color'),
-        ('rgb/camera_info', '/zed/zed_node/rgb/camera_info'),
+        ('rgb/image', rgb_topic),
+        ('rgb/camera_info', info_topic),
         ('depth/image', '/zed/zed_node/depth/depth_registered'),
         ('odom', '/odometry/filtered'),
     ]
@@ -70,6 +79,17 @@ def _select_odom_and_rtabmap(context, *args, **kwargs):
             arguments=['--delete_db_on_start'],
         )
     )
+    nodes.append(
+        Node(
+            package='rtabmap_viz',
+            executable='rtabmap_viz',
+            name='rtabmap_viz',
+            output='screen',
+            condition=IfCondition(use_viz),
+            parameters=[rtabmap_params, {'use_sim_time': use_sim_time}],
+            remappings=remappings,
+        )
+    )
     return nodes
 
 
@@ -82,14 +102,6 @@ def generate_launch_description():
     database_path = LaunchConfiguration('database_path')
 
     zed_params = os.path.join(pkg_dir, 'config', 'zed2i_params.yaml')
-    rtabmap_params = os.path.join(pkg_dir, 'config', 'rtabmap_params.yaml')
-
-    remappings = [
-        ('rgb/image', '/zed/zed_node/rgb/image_rect_color'),
-        ('rgb/camera_info', '/zed/zed_node/rgb/camera_info'),
-        ('depth/image', '/zed/zed_node/depth/depth_registered'),
-        ('odom', '/odometry/filtered'),
-    ]
 
     launch_actions = [
         DeclareLaunchArgument(
@@ -122,6 +134,11 @@ def generate_launch_description():
             default_value='false',
             description='Khusus simulasi: gunakan ground-truth odometry Gazebo (/ground_truth/odom) agar peta bebas drift'
         ),
+        DeclareLaunchArgument(
+            'zed_wrapper_v5',
+            default_value='true',
+            description='Di robot real, set true untuk zed-ros2-wrapper v5.1+ (ROS 2 Jazzy), false untuk v4 lama'
+        ),
 
         Node(
             package='tf2_ros',
@@ -132,16 +149,6 @@ def generate_launch_description():
         ),
 
         OpaqueFunction(function=_select_odom_and_rtabmap),
-
-        Node(
-            package='rtabmap_viz',
-            executable='rtabmap_viz',
-            name='rtabmap_viz',
-            output='screen',
-            condition=IfCondition(use_viz),
-            parameters=[rtabmap_params, {'use_sim_time': use_sim_time}],
-            remappings=remappings,
-        ),
     ]
 
     try:
@@ -154,6 +161,7 @@ def generate_launch_description():
                 condition=UnlessCondition(use_sim_time),
                 launch_arguments={
                     'camera_model': 'zed2i',
+                    'publish_urdf': 'false',
                     'ros_params_override_path': zed_params,
                 }.items(),
             )

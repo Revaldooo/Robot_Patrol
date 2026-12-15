@@ -52,7 +52,7 @@ source install/setup.bash
 
 Setiap terminal baru yang dibuka di dalam workspace `~/Documents/robot_patrol` harus menjalankan `source install/setup.bash` terlebih dahulu.
 
-### Skenario klo pakai auto map
+### Skenario mapping klo pakai auto map
 ```bash
 - ros2 launch robot_patrol_sim sim.launch.py
 - ros2 launch robot_patrol_nav mapping.launch.py use_sim_time:=true use_ground_truth_odom:=true use_viz:=false
@@ -130,6 +130,43 @@ Atau generate ulang otomatis dari `map.osm` sesuai koordinat spawn mapping:
 ```bash
 ros2 run robot_patrol_nav generate_campus_route.py --origin-x 34.5 --origin-y 74.8 --origin-yaw -1.72
 ```
+
+---
+
+## Uji Mapping Langsung dengan ZED 2i (Handheld / Tanpa STM32)
+
+Untuk mencoba *mapping* langsung memakai kamera **ZED 2i** via USB (dipegang tangan sambil berjalan kaki, tanpa perlu menjalankan robot/STM32 dulu):
+
+### 1. Prasyarat Driver ZED 2i (di PC NVIDIA GPU atau Jetson Orin Nano)
+1. Install **Stereolabs ZED SDK** sesuai OS & CUDA (hasil instalasi berada di `/usr/local/zed`).
+2. Clone & build `zed-ros2-wrapper` di workspace ROS 2 Jazzy (di luar atau di dalam `src/`):
+   ```bash
+   cd ~/Documents/robot_patrol/src
+   git clone --recursive https://github.com/stereolabs/zed-ros2-wrapper.git
+   cd ~/Documents/robot_patrol
+   rosdep install --from-paths src/zed-ros2-wrapper --ignore-src -r -y
+   colcon build --symlink-install --cmake-args=-DCMAKE_BUILD_TYPE=Release
+   source install/setup.bash
+   ```
+
+### 2. Jalankan Mapping Handheld (1–2 Terminal)
+* **Terminal 1 — Jalankan Kamera ZED 2i + RTAB-Map (mode pegang tangan 6DoF):**
+  ```bash
+  cd ~/Documents/robot_patrol && source install/setup.bash
+  ros2 launch robot_patrol_nav zed_direct_mapping.launch.py handheld:=true use_viz:=true
+  ```
+  *(Jika `rtabmap_viz` berat, ubah `use_viz:=false` dan buka RViz2 di Terminal 2. Jika memakai `zed-ros2-wrapper` v4 lama, tambahkan `zed_wrapper_v5:=false`.)*
+* **Terminal 2 *(Opsional)* — Pantau di RViz2:**
+  ```bash
+  cd ~/Documents/robot_patrol && source install/setup.bash
+  ros2 launch robot_patrol_nav rviz.launch.py use_sim_time:=false
+  ```
+* **Simpan Hasil Mapping:**
+  1. *(Opsional, sebelum `Ctrl+C` Terminal 1)* Simpan peta 2D `.pgm` & `.yaml`:
+     ```bash
+     ros2 run nav2_map_server map_saver_cli -f ~/Documents/robot_patrol/maps/zed_direct_2d
+     ```
+  2. Tekan **`Ctrl+C`** di Terminal 1 — database tersimpan otomatis di `~/.ros/rtabmap_zed_direct.db`.
 
 ---
 
