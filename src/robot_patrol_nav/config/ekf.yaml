@@ -1,0 +1,51 @@
+# Konfigurasi EKF (robot_localization) untuk robot 4WD PG45 + ZED 2i
+# Menggabungkan:
+#   1. Wheel Odometry PG45 (/wheel_odom) -> bagus untuk kecepatan maju/mundur (vx)
+#   2. ZED 2i Visual-Inertial Odometry (/zed/zed_node/odom) -> akurat saat slip roda
+#   3. ZED 2i IMU (/zed/zed_node/imu/data) -> stabil untuk kecepatan sudut (vyaw)
+
+ekf_filter_node:
+  ros__parameters:
+    frequency: 30.0
+    sensor_timeout: 0.2
+    two_d_mode: true                # Robot darat bergerak di bidang 2D (abaikan Z, roll, pitch)
+    publish_tf: true                # Publish TF: odom -> base_link
+    publish_acceleration: false
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: odom
+
+    # Sensor 1: Wheel Odometry dari Encoder Motor PG45
+    # Sesuaikan nama topik jika node mikrokontroler kamu memakai topik lain (misal /odom)
+    odom0: /wheel_odom
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  false, false,   # Gunakan vx saja (skid-steer tidak bergerak menyamping)
+                   false, false, false,   # Abaikan vyaw encoder karena PG45 4WD sering slip saat belok
+                   false, false, false]
+    odom0_differential: false
+    odom0_relative: false
+
+    # Sensor 2: Visual-Inertial Odometry (VIO) bawaan ZED 2i
+    odom1: /zed/zed_node/odom
+    odom1_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,   # Gunakan vx, vy dari VIO sebagai pembanding anti-slip
+                   false, false, true,    # Gunakan vyaw dari VIO
+                   false, false, false]
+    odom1_differential: false
+    odom1_relative: false
+
+    # Sensor 3: IMU internal ZED 2i
+    # Memakai yaw absolut (relatif terhadap posisi start t=0) + vyaw agar tidak ada heading drift
+    imu0: /zed/zed_node/imu/data
+    imu0_config: [false, false, false,
+                  false, false, true,     # Gunakan orientasi yaw (relatif start) untuk mencegah drift arah hadap
+                  false, false, false,
+                  false, false, true,     # Gunakan kecepatan sudut Z (vyaw) dari gyro IMU
+                  false, false, false]
+    imu0_differential: false
+    imu0_relative: true                   # Wajib true agar yaw awal IMU selalu sejajar 0 rad dengan frame odom
+    imu0_remove_gravitational_acceleration: true

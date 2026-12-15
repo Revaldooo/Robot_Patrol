@@ -1,0 +1,154 @@
+# Robot Patrol Mobile (4WD PG45 + ZED 2i + Jetson Orin Nano)
+
+Workspace ROS 2 (**Jazzy Jalisco**) untuk **simulasi Gazebo Harmonic** maupun **robot fisik** patroli 4 roda (motor PG45) menggunakan kamera stereo **Stereolabs ZED 2i** tanpa LiDAR.
+
+## Struktur Paket
+
+- `robot_patrol_description`: Model URDF/Xacro robot 4WD PG45 (`45 × 35 × 15 cm`, roda `Ø 14 cm`, ZED 2i di depan atas). Dipakai bersama di simulasi (`use_sim:=true`) dan robot real (`use_sim:=false`).
+- `robot_patrol_sim`: Dunia simulasi **outdoor jalan aspal + trotoar** (`worlds/outdoor_street.sdf`) dan `ros_gz_bridge` yang memetakan topik Gazebo ke topik standar ZED 2i & PG45.
+- `robot_patrol_nav`: Stack **EKF (`robot_localization`)** + **RTAB-Map** untuk *mapping* dan *lokalisasi* yang bisa jalan di simulasi (`use_sim_time:=true`) maupun robot real (`use_sim_time:=false`).
+
+## Arsitektur Sensor & TF Tree
+
+```text
+map  ──(RTAB-Map)──▶  odom  ──(EKF: robot_localization)──▶  base_link  ──(URDF / robot_state_publisher)──▶  zed_camera_link
+```
+
+---
+
+## Prasyarat Software (Ubuntu 24.04 + ROS 2 Jazzy)
+
+### Untuk Simulasi di PC/Laptop:
+```bash
+sudo apt update
+sudo apt install \
+  ros-jazzy-ros-gz \
+  ros-jazzy-xacro \
+  ros-jazzy-robot-state-publisher \
+  ros-jazzy-rtabmap-ros \
+  ros-jazzy-robot-localization \
+  ros-jazzy-navigation2 \
+  ros-jazzy-nav2-bringup \
+  ros-jazzy-nav2-route \
+  ros-jazzy-teleop-twist-keyboard
+```
+
+### Tambahan untuk Robot Real (Jetson Orin Nano):
+> **Catatan Jetson Orin Nano:** JetPack 6.x secara default berbasis Ubuntu 22.04. Untuk menjalankan **ROS 2 Jazzy** di Jetson Orin Nano, gunakan **Docker container** berbasis Ubuntu 24.04 (dengan dukungan GPU/ZED SDK) serta install `zed-ros2-wrapper`.
+
+---
+
+## Cara Build Workspace
+
+```bash
+cd ~/Documents/robot_patrol
+colcon build --symlink-install
+source install/setup.bash
+```
+
+---
+
+## Menjalankan Mode Simulasi (Outdoor Jalan & Trotoar)
+
+Setiap terminal baru yang dibuka di dalam workspace `~/Documents/robot_patrol` harus menjalankan `source install/setup.bash` terlebih dahulu.
+
+### Skenario klo pakai auto map
+```bash
+- ros2 launch robot_patrol_sim sim.launch.py
+- ros2 launch robot_patrol_nav mapping.launch.py use_sim_time:=true use_ground_truth_odom:=true use_viz:=false
+- ros2 launch robot_patrol_nav rviz.launch.py
+- ros2 run robot_patrol_nav auto_map_route.py --ros-args -p use_sim_time:=true
+```
+
+
+
+### Skenario A: Mapping Area Baru (3 Terminal)
+
+* **Terminal 1 — Gazebo Simulasi:**
+  ```bash
+  cd ~/Documents/robot_patrol && source install/setup.bash
+  ros2 launch robot_patrol_sim sim.launch.py
+  ```
+* **Terminal 2 — RTAB-Map Mapping:**
+  *(Gunakan `use_viz:=false` agar ringan saat keliling kampus; jika ingin memantau peta `/map`, buka RViz2 di terminal lain dengan `ros2 launch robot_patrol_nav rviz.launch.py use_sim_time:=true`)*
+  ```bash
+  cd ~/Documents/robot_patrol && source install/setup.bash
+  ros2 launch robot_patrol_nav mapping.launch.py use_sim_time:=true use_viz:=false
+  ```
+* **Terminal 3 — Gerakkan Robot (Teleop):**
+  ```bash
+  ros2 run teleop_twist_keyboard teleop_twist_keyboard
+  ```
+  Jalankan robot perlahan menyusuri jalanan dekat trotoar. Setelah selesai:
+  1. *(Opsional)* Jika ingin mengambil data **peta 2D (`.pgm` & `.yaml`)**, jalankan perintah ini di terminal baru **sebelum** menghentikan mapping di Terminal 2:
+     ```bash
+     mkdir -p ~/Documents/robot_patrol/maps
+     ros2 run nav2_map_server map_saver_cli -f ~/Documents/robot_patrol/maps/campus_2d --ros-args -p use_sim_time:=true
+     ```
+  2. Tekan `Ctrl+C` pada **Terminal 2** dan tunggu hingga database selesai disimpan ke `~/.ros/rtabmap.db`, lalu salin ke folder `maps/`:
+     ```bash
+     mkdir -p ~/Documents/robot_patrol/maps
+     cp ~/.ros/rtabmap.db ~/Documents/robot_patrol/maps/street_patrol.db
+     ```
+
+---
+
+### Skenario B: Lokalisasi + Nav2 + Patroli Otomatis (4 Terminal)
+
+* **Terminal 1 — Gazebo Simulasi:**
+  ```bash
+  cd ~/Documents/robot_patrol && source install/setup.bash
+  ros2 launch robot_patrol_sim sim.launch.py
+  ```
+* **Terminal 2 — Lokalisasi (RTAB-Map) + Nav2 + Route Server:**
+  ```bash
+  cd ~/Documents/robot_patrol && source install/setup.bash
+  ros2 launch robot_patrol_nav navigation.launch.py \
+    use_sim_time:=true \
+    database_path:=~/Documents/robot_patrol/maps/street_patrol.db
+  ```
+  *(Secara default `use_route_server:=true` aktif memakai `src/robot_patrol_nav/config/campus_route.geojson` agar path menempel trotoar & menyeberang tegak lurus. Untuk mematikan sementara: tambahkan `use_route_server:=false`.)*
+* **Terminal 3 — RViz2 (Visualisasi Peta, Route Graph, & Nav2 Goal):**
+  ```bash
+  cd ~/Documents/robot_patrol && source install/setup.bash
+  ros2 launch robot_patrol_nav rviz.launch.py use_sim_time:=true
+  ```
+* **Terminal 4 — Patroli Otomatis:**
+  *(Jalankan setelah Nav2 di Terminal 2 berstatus active)*
+  ```bash
+  cd ~/Documents/robot_patrol && source install/setup.bash
+  ros2 run robot_patrol_nav patrol_waypoints.py --ros-args -p use_sim_time:=true
+  ```
+
+### Edit Graf Rute Trotoar (`campus_route.geojson`)
+Jika ingin menggeser/menambah jalur pinggir trotoar dan titik penyeberangan secara visual di atas peta 2D hasil mapping (`campus_2d.yaml`):
+```bash
+ros2 launch nav2_rviz_plugins route_tool.launch.py \
+  yaml_filename:=$HOME/Documents/robot_patrol/maps/campus_2d.yaml
+```
+Atau generate ulang otomatis dari `map.osm` sesuai koordinat spawn mapping:
+```bash
+ros2 run robot_patrol_nav generate_campus_route.py --origin-x 34.5 --origin-y 74.8 --origin-yaw -1.72
+```
+
+---
+
+## Pindah ke Robot Real (Jetson Orin Nano + STM32 Ethernet)
+
+Package `robot_patrol_base` menangani komunikasi **UDP Ethernet** antara Jetson/PC (`local_port:=2023`) dan STM32 (`192.168.0.4:2002`) untuk 4 motor PG45 (PWM), 4 encoder, tegangan baterai, E-Stop, dan **Razor IMU** (`/stm32/imu/data`). Referensi struct & kode LwIP sisi STM32 tersedia di `src/robot_patrol_base/stm32_firmware_ref/`.
+
+1. **Terminal 1 — Jalankan Driver STM32 Ethernet & URDF Robot Real:**
+   ```bash
+   cd ~/Documents/robot_patrol && source install/setup.bash
+   ros2 launch robot_patrol_base base.launch.py
+   ```
+   *(Node ini mem-publish `/wheel_odom`, `/stm32/imu/data`, `/stm32/battery_pc`, `/stm32/battery_motor`, `/stm32/estop`, dan mendengarkan `/cmd_vel`.)*
+2. **Terminal 2 — Jalankan Stack Navigasi/Mapping (`use_sim_time:=false`):**
+   ```bash
+   cd ~/Documents/robot_patrol && source install/setup.bash
+   # Mapping area nyata:
+   ros2 launch robot_patrol_nav mapping.launch.py use_sim_time:=false
+   # atau Navigasi + Route Server:
+   ros2 launch robot_patrol_nav navigation.launch.py use_sim_time:=false database_path:=~/Documents/robot_patrol/maps/street_patrol.db
+   ```
+   *(Secara default saat `use_sim_time:=false`, EKF memakai `config/ekf_real.yaml` yang menggabungkan `/wheel_odom` + `/zed/zed_node/odom` + `/stm32/imu/data` Razor IMU.)*

@@ -1,0 +1,18 @@
+# ROS 2 / colcon build artifacts
+build/
+install/
+log/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# File backup peta >100MB (melebihi batas maksimum ukuran file GitHub)
+maps/backupmap/
+
+# Temporary / OS files
+*.swp
+*.swo
+*~
+.DS_Store

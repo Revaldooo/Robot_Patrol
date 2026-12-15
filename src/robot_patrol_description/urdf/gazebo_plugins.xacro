@@ -1,0 +1,124 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Properti gesekan roda untuk skid-steer 4WD di Gazebo Harmonic:
+       mu1 tinggi searah gerak roda (X), mu2 sangat rendah menyamping (Y) agar belok tidak tertahan -->
+  <xacro:macro name="wheel_friction" params="prefix">
+    <gazebo reference="${prefix}_wheel_link">
+      <mu1>1.2</mu1>
+      <mu2>0.02</mu2>
+      <fdir1>1 0 0</fdir1>
+      <kp>1000000.0</kp>
+      <kd>100.0</kd>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:wheel_friction prefix="front_left"/>
+  <xacro:wheel_friction prefix="front_right"/>
+  <xacro:wheel_friction prefix="rear_left"/>
+  <xacro:wheel_friction prefix="rear_right"/>
+
+  <!-- Plugin DiffDrive 4WD & Joint State Publisher (Gazebo Harmonic) -->
+  <gazebo>
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>front_left_wheel_joint</left_joint>
+      <left_joint>rear_left_wheel_joint</left_joint>
+      <right_joint>front_right_wheel_joint</right_joint>
+      <right_joint>rear_right_wheel_joint</right_joint>
+
+      <wheel_separation>${wheel_separation}</wheel_separation>
+      <wheel_radius>${wheel_radius}</wheel_radius>
+
+      <odom_publish_frequency>30</odom_publish_frequency>
+      <topic>/cmd_vel</topic>
+      <odom_topic>/wheel_odom</odom_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_link</child_frame_id>
+      <tf_topic>/gz_unused_tf</tf_topic> <!-- TF odom->base_link dihandle oleh EKF -->
+    </plugin>
+
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>/joint_states</topic>
+    </plugin>
+
+    <!-- Odometry ground-truth Gazebo (hanya dipakai saat auto-mapping simulasi agar peta bebas drift) -->
+    <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+      <odom_frame>world</odom_frame>
+      <robot_base_frame>base_footprint</robot_base_frame>
+      <dimensions>2</dimensions>
+      <odom_publish_frequency>30</odom_publish_frequency>
+      <odom_topic>/ground_truth/odom</odom_topic>
+      <tf_topic>/gz_unused_gt_tf</tf_topic>
+    </plugin>
+  </gazebo>
+
+  <!-- Sensor RGB-D Virtual (meniru spesifikasi FOV & topik ZED 2i) -->
+  <gazebo reference="zed_camera_link">
+    <sensor name="zed2i_rgbd" type="rgbd_camera">
+      <always_on>true</always_on>
+      <update_rate>15</update_rate>
+      <visualize>true</visualize>
+      <topic>/zed/zed_node/rgbd</topic>
+      <gz_frame_id>zed_left_camera_optical_frame</gz_frame_id>
+      <camera>
+        <horizontal_fov>1.91986</horizontal_fov> <!-- ~110 derajat seperti ZED 2i -->
+        <image>
+          <width>640</width>
+          <height>360</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.3</near>
+          <far>15.0</far>
+        </clip>
+      </camera>
+    </sensor>
+  </gazebo>
+
+  <!-- Sensor Depth khusus PointCloud2: Gazebo Harmonic menghasilkan koordinat points
+       dalam konvensi +X maju, +Y kiri, +Z atas (sesuai zed_camera_link, bukan optical frame) -->
+  <gazebo reference="zed_camera_link">
+    <sensor name="zed2i_pointcloud" type="depth_camera">
+      <always_on>true</always_on>
+      <update_rate>10</update_rate>
+      <visualize>false</visualize>
+      <topic>/zed/zed_node/cloud_sim</topic>
+      <gz_frame_id>zed_camera_link</gz_frame_id>
+      <camera>
+        <horizontal_fov>1.91986</horizontal_fov>
+        <image>
+          <width>320</width>
+          <height>180</height>
+          <format>R_FLOAT32</format>
+        </image>
+        <clip>
+          <near>0.3</near>
+          <far>10.0</far>
+        </clip>
+      </camera>
+    </sensor>
+  </gazebo>
+
+  <!-- Sensor IMU Virtual (meniru topik IMU ZED 2i) -->
+  <gazebo reference="zed_imu_link">
+    <sensor name="zed2i_imu" type="imu">
+      <always_on>true</always_on>
+      <update_rate>100</update_rate>
+      <topic>/zed/zed_node/imu/data</topic>
+      <gz_frame_id>zed_imu_link</gz_frame_id>
+      <imu>
+        <angular_velocity>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev></noise></z>
+        </angular_velocity>
+        <linear_acceleration>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.017</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.017</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.017</stddev></noise></z>
+        </linear_acceleration>
+      </imu>
+    </sensor>
+  </gazebo>
+
+</robot>

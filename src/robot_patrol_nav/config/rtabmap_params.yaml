@@ -1,0 +1,54 @@
+# Parameter RTAB-Map untuk 2D Occupancy Grid Mapping & 3D Visual Localization (ROS 2 Jazzy)
+# Dioptimalkan untuk area kampus luas (~400x320 m) & Jetson Orin Nano agar ringan (hemat RAM/VRAM)
+
+rtabmap:
+  ros__parameters:
+    frame_id: 'base_link'
+    odom_frame_id: 'odom'
+    map_frame_id: 'map'
+
+    subscribe_depth: true
+    subscribe_rgb: true
+    subscribe_scan: false
+    approx_sync: true
+    latch: true                     # Pastikan /map di-latch (Transient Local) untuk RViz2 & Nav2
+    qos_image: 2                    # SensorDataQoS (Best Effort)
+    qos_camera_info: 2
+    qos_odom: 1
+
+    # Kunci gerakan ke 2D (x, y, yaw) karena robot darat 4 roda
+    Reg/Force3DoF: 'true'
+    Optimizer/GravitySigma: '0'
+
+    # Pembentukan Peta 2D (/map) dari Depth Camera untuk Nav2
+    Grid/3D: 'false'                # Matikan 3D OctoMap di RAM (hanya bangun 2D /map -> hemat RAM sangat besar)
+    Grid/Sensor: '1'                # 1 = pakai depth image
+    Grid/RangeMin: '0.35'
+    Grid/RangeMax: '6.0'            # Batas 6.0m agar tepi trotoar tajam & ringan
+    Grid/CellSize: '0.10'           # Resolusi 10 cm (hemat memori grid ~36% untuk kampus luas)
+    Grid/MaxObstacleHeight: '2.0'   # Abaikan objek tinggi di atas 2m (tajuk pohon/kabel)
+    Grid/MaxGroundHeight: '0.05'    # Apapun di atas 5cm (termasuk trotoar) dianggap obstacle
+    Grid/NormalsSegmentation: 'false' # Threshold tinggi agar tepi trotoar terbaca konsisten
+    Grid/RayTracing: 'true'         # Bersihkan area kosong (free space) sepanjang sinar kamera
+    Grid/FootprintLength: '0.50'
+    Grid/FootprintWidth: '0.42'
+    Grid/FootprintHeight: '0.35'
+
+    # Hemat RAM & ukuran .db tanpa menghilangkan fitur 3D untuk lokalisasi
+    Mem/ImagePreDecimation: '2'     # Perkecil 640x360 -> 320x180 sebelum proses (hemat ~4x RAM & CPU)
+    Mem/ImagePostDecimation: '2'    # Simpan ukuran terdekimaasi ke database
+    Mem/RawDescriptorsKept: 'false' # Buang deskriptor mentah setelah ekstraksi (hemat RAM besar)
+    Mem/NotLinkedNodesKept: 'false' # Buang node yang gagal terhubung agar WM tidak membengkak
+    Mem/STMSize: '30'
+
+    # Tuning Visual Features & Loop Closure (ketat agar tidak salah loop closure di jalan mirip)
+    Kp/MaxFeatures: '300'           # Batasi fitur dictionary BoW agar RAM tidak membengkak
+    Vis/MinInliers: '18'            # Minimal 18 kecocokan 3D (disesuaikan untuk 320x180)
+    Vis/MaxFeatures: '300'
+    Rtabmap/LoopThr: '0.15'         # Ambang keyakinan loop closure lebih ketat (default 0.11)
+    RGBD/OptimizeMaxError: '1.0'    # Tolak loop closure yang memaksa posisi lompat jauh (>1m error)
+    Rtabmap/DetectionRate: '1.0'    # Rekam max 1.0 Hz agar node tidak menumpuk & mencegah OOM (-9)
+    RGBD/NeighborLinkRefining: 'false' # Gunakan odometry EKF langsung agar stabil di aspal polos
+    RGBD/ProximityBySpace: 'true'
+    RGBD/AngularUpdate: '0.30'      # Tambah node tiap belok ~17 deg
+    RGBD/LinearUpdate: '0.80'       # Tambah node tiap maju 80 cm

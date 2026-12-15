@@ -1,0 +1,56 @@
+<!--
+  Behavior Tree untuk Nav2 Route Server (nav2_route) dengan First-Mile & Last-Mile:
+  1. Jika robot tidak berada di garis rute (misal start di tengah jalan),
+     First-Mile (ComputePathToPose) menghubungkan posisi robot -> awal rute trotoar.
+  2. ComputeRoute menyusuri graf pinggir trotoar & penyeberangan (campus_route.geojson).
+  3. Last-Mile menghubungkan ujung rute -> titik Goal akhir.
+  4. Gabungan jalur dihaluskan (SmoothPath) lalu diikuti oleh RegulatedPurePursuit (FollowPath).
+-->
+<root BTCPP_format="4" main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+      <PipelineSequence name="NavigateWithRoute">
+        <ControllerSelector selected_controller="{selected_controller}" default_controller="FollowPath" topic_name="controller_selector"/>
+        <PlannerSelector selected_planner="{selected_planner}" default_planner="GridBased" topic_name="planner_selector"/>
+        <GoalUpdatedController>
+          <RecoveryNode number_of_retries="1" name="ComputeRouteRecovery">
+            <Sequence name="ComputeFullRouteSequence">
+              <!-- 1. Hitung rute di atas graf jalan/trotoar -->
+              <ComputeRoute goal="{goal}" use_poses="true" path="{route_path}" route="{route}"/>
+
+              <!-- 2. First-Mile: dari posisi robot saat ini ke titik awal rute -->
+              <GetPoseFromPath path="{route_path}" index="0" pose="{route_start_pose}"/>
+              <ComputePathToPose goal="{route_start_pose}" path="{first_mile_path}" planner_id="{selected_planner}" use_start="false"/>
+              <ConcatenatePaths input_path1="{first_mile_path}" input_path2="{route_path}" output_path="{combined_path}"/>
+
+              <!-- 3. Last-Mile: dari titik akhir rute ke titik Goal akhir -->
+              <GetPoseFromPath path="{route_path}" index="-1" pose="{route_end_pose}"/>
+              <ComputePathToPose start="{route_end_pose}" goal="{goal}" path="{last_mile_path}" planner_id="{selected_planner}" use_start="true"/>
+              <ConcatenatePaths input_path1="{combined_path}" input_path2="{last_mile_path}" output_path="{unsmoothed_path}"/>
+
+              <!-- 4. Haluskan seluruh jalur gabungan -->
+              <SmoothPath unsmoothed_path="{unsmoothed_path}" smoothed_path="{path}" smoother_id="simple_smoother"/>
+            </Sequence>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </RecoveryNode>
+        </GoalUpdatedController>
+        <RecoveryNode number_of_retries="1" name="FollowPathRecovery">
+          <FollowPath path="{path}" controller_id="{selected_controller}"/>
+          <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
+        </RecoveryNode>
+      </PipelineSequence>
+      <ReactiveFallback name="RecoveryFallback">
+        <GoalUpdated/>
+        <RoundRobin name="RecoveryActions">
+          <Sequence name="ClearingActions">
+            <ClearEntireCostmap name="ClearLocalCostmap-Subtree" service_name="local_costmap/clear_entirely_local_costmap"/>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Subtree" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </Sequence>
+          <Spin spin_dist="1.57"/>
+          <Wait wait_duration="3.0"/>
+          <BackUp backup_dist="0.30" backup_speed="0.15"/>
+        </RoundRobin>
+      </ReactiveFallback>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

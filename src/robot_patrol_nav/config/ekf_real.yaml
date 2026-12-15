@@ -1,0 +1,49 @@
+# Konfigurasi EKF untuk Robot Real (4WD PG45 + STM32 Razor IMU + ZED 2i VIO)
+# Menggabungkan:
+#   1. /wheel_odom     -> encoder 4 motor PG45 dari STM32 (vx)
+#   2. /zed/zed_node/odom -> Visual-Inertial Odometry ZED 2i (vx, vy, vyaw)
+#   3. /stm32/imu/data -> Razor IMU dari STM32 (orientasi yaw relatif + vyaw)
+
+ekf_filter_node:
+  ros__parameters:
+    frequency: 30.0
+    sensor_timeout: 0.2
+    two_d_mode: true
+    publish_tf: true
+    publish_acceleration: false
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: odom
+
+    # Sensor 1: Wheel Odometry 4WD PG45 (robot_patrol_base)
+    odom0: /wheel_odom
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  false, false,
+                   false, false, false,
+                   false, false, false]
+    odom0_differential: false
+    odom0_relative: false
+
+    # Sensor 2: Visual-Inertial Odometry (VIO) bawaan ZED 2i
+    odom1: /zed/zed_node/odom
+    odom1_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+    odom1_differential: false
+    odom1_relative: false
+
+    # Sensor 3: Razor IMU dari STM32
+    imu0: /stm32/imu/data
+    imu0_config: [false, false, false,
+                  false, false, true,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+    imu0_differential: false
+    imu0_relative: true
+    imu0_remove_gravitational_acceleration: true
