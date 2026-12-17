@@ -199,6 +199,34 @@ Visualization Manager:
         Reliability Policy: Reliable
         Value: /route_graph
       Value: true
+    - Class: rviz_default_plugins/Image
+      Enabled: false
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: ZED RGB Camera
+      Normalize Range: true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+        Value: /zed/zed_node/rgb/image_rect_color
+      Value: false
+    - Class: rviz_default_plugins/Image
+      Enabled: false
+      Max Value: 10
+      Median window: 5
+      Min Value: 0.3
+      Name: ZED Depth Camera
+      Normalize Range: true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Best Effort
+        Value: /zed/zed_node/depth/depth_registered
+      Value: false
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
@@ -227,6 +255,14 @@ Visualization Manager:
         History Policy: Keep Last
         Reliability Policy: Reliable
         Value: /goal_pose
+    - Class: rviz_default_plugins/PublishPoint
+      Single click: true
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /clicked_point
   Value: true
   Views:
     Current:

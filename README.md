@@ -113,10 +113,14 @@ Setiap terminal baru yang dibuka di dalam workspace `~/Documents/robot_patrol` h
   cd ~/Documents/robot_patrol && source install/setup.bash
   ros2 launch robot_patrol_nav rviz.launch.py use_sim_time:=true
   ```
-* **Terminal 4 — Patroli Otomatis:**
-  *(Jalankan setelah Nav2 di Terminal 2 berstatus active)*
+* **Terminal 4 — Patroli 3 Pos (Pilih GUI atau Headless CLI):**
+  *(Jalankan setelah Nav2 di Terminal 2 berstatus active; koordinat Pos tersimpan di `src/robot_patrol_nav/config/patrol_poses.yaml`)*
   ```bash
   cd ~/Documents/robot_patrol && source install/setup.bash
+  # Mode GUI sederhana (tombol Pos 1, Pos 2, Pos 3, Home, START PATROL, & STOP):
+  ros2 run robot_patrol_nav patrol_gui.py --ros-args -p use_sim_time:=true
+
+  # Atau mode terminal tanpa GUI (otomatis looping 3 Pos):
   ros2 run robot_patrol_nav patrol_waypoints.py --ros-args -p use_sim_time:=true
   ```
 

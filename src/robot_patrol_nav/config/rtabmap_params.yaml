@@ -23,11 +23,13 @@ rtabmap:
     # Pembentukan Peta 2D (/map) dari Depth Camera untuk Nav2
     Grid/3D: 'false'                # Matikan 3D OctoMap di RAM (hanya bangun 2D /map -> hemat RAM sangat besar)
     Grid/Sensor: '1'                # 1 = pakai depth image
+    Grid/DepthDecimation: '2'       # Padatkan proyeksi titik depth (160x90) agar tepi trotoar tidak putus-putus
     Grid/RangeMin: '0.35'
     Grid/RangeMax: '6.0'            # Batas 6.0m agar tepi trotoar tajam & ringan
     Grid/CellSize: '0.10'           # Resolusi 10 cm (hemat memori grid ~36% untuk kampus luas)
     Grid/MaxObstacleHeight: '2.0'   # Abaikan objek tinggi di atas 2m (tajuk pohon/kabel)
-    Grid/MaxGroundHeight: '0.05'    # Apapun di atas 5cm (termasuk trotoar) dianggap obstacle
+    Grid/MinGroundHeight: '-0.25'   # Batas bawah tanah relatif base_link (base_link berada 11 cm di atas tanah)
+    Grid/MaxGroundHeight: '-0.05'   # Titik >= 6 cm di atas aspal (-0.05m relatif base_link) dianggap obstacle (trotoar 14 cm rapat)
     Grid/NormalsSegmentation: 'false' # Threshold tinggi agar tepi trotoar terbaca konsisten
     Grid/RayTracing: 'true'         # Bersihkan area kosong (free space) sepanjang sinar kamera
     Grid/FootprintLength: '0.50'
@@ -42,9 +44,9 @@ rtabmap:
     Mem/STMSize: '30'
 
     # Tuning Visual Features & Loop Closure (ketat agar tidak salah loop closure di jalan mirip)
-    Kp/MaxFeatures: '300'           # Batasi fitur dictionary BoW agar RAM tidak membengkak
-    Vis/MinInliers: '18'            # Minimal 18 kecocokan 3D (disesuaikan untuk 320x180)
-    Vis/MaxFeatures: '300'
+    Kp/MaxFeatures: '350'           # Batasi fitur dictionary BoW agar RAM tidak membengkak
+    Vis/MinInliers: '15'            # Minimal 15 kecocokan 3D (disesuaikan untuk 320x180)
+    Vis/MaxFeatures: '400'
     Rtabmap/LoopThr: '0.15'         # Ambang keyakinan loop closure lebih ketat (default 0.11)
     RGBD/OptimizeMaxError: '1.0'    # Tolak loop closure yang memaksa posisi lompat jauh (>1m error)
     Rtabmap/DetectionRate: '2.0'    # Rekam max 2.0 Hz untuk uji coba skala kecil

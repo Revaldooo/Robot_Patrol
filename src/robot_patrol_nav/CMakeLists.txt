@@ -11,6 +11,7 @@ install(
 install(
   PROGRAMS
     scripts/patrol_waypoints.py
+    scripts/patrol_gui.py
     scripts/generate_campus_route.py
     scripts/ground_truth_odom_relay.py
     scripts/auto_map_route.py

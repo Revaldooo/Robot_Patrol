@@ -55,6 +55,13 @@ def _select_ekf_and_rtabmap(context, *args, **kwargs):
                     'database_path': database_path,
                     'Mem/IncrementalMemory': 'false',
                     'Mem/InitWMWithAllNodes': 'true',
+                    # Lebih responsif mengoreksi drift EKF (map->odom) saat mode lokalisasi
+                    'Rtabmap/LoopThr': '0.05' if is_sim else '0.09',
+                    'Vis/MinInliers': '8' if is_sim else '12',
+                    'Vis/MaxFeatures': '500',
+                    'Kp/MaxFeatures': '400',
+                    'RGBD/OptimizeMaxError': '5.0' if is_sim else '3.0',
+                    'Rtabmap/DetectionRate': '2.0',
                 },
             ],
             remappings=remappings,

@@ -1,0 +1,30 @@
+# Daftar koordinat Pos patroli dalam frame `map` (relatif terhadap titik start simulasi/mapping).
+# Anda dapat mengubah koordinat di bawah ini secara manual atau langsung melalui GUI (patrol_gui.py).
+
+home:
+  name: "Home (Titik Start)"
+  x: 0.0
+  y: 0.0
+  yaw: 0.0
+
+poses:
+  - id: 1
+    name: "Pos 1 (Plaza Depan Gedung Utama)"
+    x: 60.11
+    y: 27.95
+    yaw: 1.72
+    dwell_sec: 5.0
+
+  - id: 2
+    name: "Pos 2 (Sisi Timur Gedung Utama)"
+    x: 104.16
+    y: 113.50
+    yaw: 0.15
+    dwell_sec: 5.0
+
+  - id: 3
+    name: "Pos 3 (Seberang BNI / Gerbang)"
+    x: 2.98
+    y: -9.05
+    yaw: 1.57
+    dwell_sec: 5.0

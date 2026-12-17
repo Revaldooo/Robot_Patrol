@@ -343,7 +343,7 @@ def main():
 
     # Render Trotoar Kontinyu & Menyatu Antar-Sudut
     curb_w = 1.5
-    curb_h = 0.35   # Dinaikkan lebih tinggi dari kamera ZED 2i (0.25 m) agar terbaca jelas oleh 2D map & PointCloud
+    curb_h = 0.14   # Tinggi trotoar realistis 14 cm (terdeteksi lewat Grid/MaxGroundHeight di RTAB-Map)
     curb_color = (0.68, 0.67, 0.62)
     sidewalks_xml = []
     props_xml = []
@@ -594,6 +594,24 @@ def main():
       <link name="campus_link">
 """
     sdf_footer = """      </link>
+    </model>
+
+    <!-- Box rintangan uji obstacle avoidance di lajur kiri jalan masuk (16.8 m di depan start) -->
+    <model name="obstacle_test_box">
+      <static>true</static>
+      <pose>33.10 58.00 0.368 0 0 -1.72</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>0.85 0.85 0.70</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>0.85 0.85 0.70</size></box></geometry>
+          <material>
+            <ambient>0.75 0.25 0.05 1</ambient>
+            <diffuse>0.95 0.35 0.08 1</diffuse>
+          </material>
+        </visual>
+      </link>
     </model>
   </world>
 </sdf>

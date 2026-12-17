@@ -8,10 +8,33 @@
 """
 
 import math
+import os
 import time
+import yaml
+from ament_index_python.packages import get_package_share_directory
 import rclpy
 from geometry_msgs.msg import PoseStamped
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
+
+
+def _load_default_legs():
+    try:
+        pkg_dir = get_package_share_directory('robot_patrol_nav')
+        cfg_path = os.path.join(pkg_dir, 'config', 'patrol_poses.yaml')
+    except Exception:
+        cfg_path = os.path.normpath(os.path.join(os.path.dirname(__file__), '../config/patrol_poses.yaml'))
+
+    with open(cfg_path, 'r', encoding='utf-8') as f:
+        data = yaml.safe_load(f)
+
+    legs = []
+    for p in data.get('poses', []):
+        legs.append((
+            p.get('name', f"Pos {p.get('id', '?')}"),
+            [(float(p['x']), float(p['y']), float(p['yaw']))],
+            float(p.get('dwell_sec', 5.0)),
+        ))
+    return legs
 
 
 def make_pose(navigator: BasicNavigator, x: float, y: float, yaw_rad: float) -> PoseStamped:
@@ -69,33 +92,15 @@ def main():
     navigator.waitUntilNav2Active(localizer='bt_navigator')
     print(f'[Patrol] Nav2 aktif! Mode Route Server: {use_route}')
 
-    # Koordinat Pos patroli dalam frame `map` (relatif terhadap titik start depan BNI).
-    # Sesuaikan koordinat (x, y, yaw_rad) dengan titik di peta kampus hasil mapping kamu.
-    patrol_legs = [
-        (
-            'Pos 1 (Depan Gedung Utama - Tengah Plaza)',
-            [
-                (44.0, 4.0, -0.3),
-                (67.0, 2.0, 1.57),
-                (87.0, 11.0, 1.57),
-            ],
-        ),
-        (
-            'Pos 2 (Kembali ke Gerbang Depan BNI)',
-            [
-                (65.0, 38.0, 3.14),
-                (44.0, 12.0, 3.14),
-                (2.0, 1.0, 3.14),
-            ],
-        ),
-    ]
+    # Baca koordinat 3 Pos patroli dari config/patrol_poses.yaml
+    patrol_legs = _load_default_legs()
 
     cycle = 1
     try:
         while rclpy.ok():
             print(f'\n=== Putaran Patroli ke-{cycle} ===')
-            for leg_name, points in patrol_legs:
-                if not run_goal(navigator, leg_name, points, use_route=use_route, pause_sec=2.0):
+            for leg_name, points, dwell_sec in patrol_legs:
+                if not run_goal(navigator, leg_name, points, use_route=use_route, pause_sec=dwell_sec):
                     return
             cycle += 1
     except KeyboardInterrupt:
