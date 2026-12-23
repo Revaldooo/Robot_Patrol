@@ -27,8 +27,14 @@ UdpLink::UdpLink(
   sockaddr_in local_addr{};
   local_addr.sin_family = AF_INET;
   local_addr.sin_port = htons(static_cast<uint16_t>(local_port));
-  local_addr.sin_addr.s_addr =
-    local_ip.empty() ? htonl(INADDR_ANY) : inet_addr(local_ip.c_str());
+  if (local_ip.empty()) {
+    local_addr.sin_addr.s_addr = htonl(INADDR_ANY);
+  } else if (inet_pton(AF_INET, local_ip.c_str(), &local_addr.sin_addr) != 1) {
+    std::fprintf(stderr, "UdpLink: invalid local_ip '%s'\n", local_ip.c_str());
+    close(socket_fd_);
+    socket_fd_ = -1;
+    return;
+  }
 
   if (bind(socket_fd_, reinterpret_cast<sockaddr *>(&local_addr), sizeof(local_addr)) < 0) {
     std::perror("UdpLink bind");
@@ -39,7 +45,12 @@ UdpLink::UdpLink(
 
   remote_addr_.sin_family = AF_INET;
   remote_addr_.sin_port = htons(static_cast<uint16_t>(remote_port));
-  remote_addr_.sin_addr.s_addr = inet_addr(remote_ip.c_str());
+  if (inet_pton(AF_INET, remote_ip.c_str(), &remote_addr_.sin_addr) != 1) {
+    std::fprintf(stderr, "UdpLink: invalid remote_ip '%s'\n", remote_ip.c_str());
+    close(socket_fd_);
+    socket_fd_ = -1;
+    return;
+  }
 
   expected_remote_ip_ = remote_addr_.sin_addr.s_addr;
   expected_remote_port_be_ = remote_addr_.sin_port;
@@ -50,11 +61,16 @@ UdpLink::~UdpLink()
   stopReceiver();
 }
 
-bool UdpLink::sendPacket(const PCtoSTM32 & pkt) const
+bool UdpLink::sendPacket(CmdPacket pkt) const
 {
   if (socket_fd_ < 0) {
     return false;
   }
+  pkt.magic0 = kCmdMagic0;
+  pkt.magic1 = kCmdMagic1;
+  pkt.chk = computeXorChecksum(
+    reinterpret_cast<const uint8_t *>(&pkt), sizeof(CmdPacket) - 1);
+
   ssize_t sent = sendto(
     socket_fd_, &pkt, sizeof(pkt), 0,
     reinterpret_cast<const sockaddr *>(&remote_addr_), sizeof(remote_addr_));

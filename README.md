@@ -180,6 +180,16 @@ Untuk mencoba *mapping* langsung memakai kamera **ZED 2i** via USB (dipegang tan
 
 ---
 
+### 3. Uji ZED 2i di Laptop Tanpa GPU NVIDIA (CPU Stereo OpenCV + RTAB-Map Stereo)
+Jika laptop/PC tidak memiliki GPU NVIDIA CUDA (mis. AMD Radeon), jalankan node stereo UVC CPU (`zed_open_capture_stereo.py`) bersama `stereo_odometry` + `rtabmap` mode stereo:
+```bash
+cd ~/Documents/robot_patrol && source install/setup.bash
+ros2 launch robot_patrol_nav zed_stereo_cpu_mapping.launch.py resolution:=VGA handheld:=true use_viz:=true
+```
+*(Colokkan ZED 2i ke port USB 3.0; file kalibrasi pabrik `SNxxxx.conf` akan diunduh otomatis ke `~/.ros/zed_calib/` jika terhubung internet. Setelah selesai tekan `Ctrl+C` untuk menyimpan `~/.ros/rtabmap_zed_stereo.db`.)*
+
+---
+
 ## Pindah ke Robot Real (Jetson Orin Nano + STM32 Ethernet)
 
 Package `robot_patrol_base` menangani komunikasi **UDP Ethernet** antara Jetson/PC (`local_port:=2023`) dan STM32 (`192.168.0.4:2002`) untuk 4 motor PG45 (PWM), 4 encoder, tegangan baterai, E-Stop, dan **Razor IMU** (`/stm32/imu/data`). Referensi struct & kode LwIP sisi STM32 tersedia di `src/robot_patrol_base/stm32_firmware_ref/`.
