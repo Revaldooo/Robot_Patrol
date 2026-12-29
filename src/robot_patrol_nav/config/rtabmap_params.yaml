@@ -27,7 +27,7 @@ rtabmap:
     Grid/RangeMin: '0.35'
     Grid/RangeMax: '6.0'            # Batas 6.0m agar tepi trotoar tajam & ringan
     Grid/CellSize: '0.10'           # Resolusi 10 cm (hemat memori grid ~36% untuk kampus luas)
-    Grid/MaxObstacleHeight: '2.0'   # Abaikan objek tinggi di atas 2m (tajuk pohon/kabel)
+    Grid/MaxObstacleHeight: '0.55'  # Tinggi robot ~50cm + 15cm margin (0.55m relatif base_link = ~66cm dari tanah)
     Grid/MinGroundHeight: '-0.25'   # Batas bawah tanah relatif base_link (base_link berada 11 cm di atas tanah)
     Grid/MaxGroundHeight: '-0.05'   # Titik >= 6 cm di atas aspal (-0.05m relatif base_link) dianggap obstacle (trotoar 14 cm rapat)
     Grid/NormalsSegmentation: 'false' # Threshold tinggi agar tepi trotoar terbaca konsisten

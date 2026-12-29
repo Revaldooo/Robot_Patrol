@@ -119,16 +119,24 @@ void UdpLink::receiverLoop()
       continue;
     }
 
-    if (static_cast<size_t>(n) != sizeof(STM32toPC)) {
+    if (static_cast<size_t>(n) != sizeof(TelemPacket)) {
       continue;
     }
-    if (expected_remote_ip_ != INADDR_NONE && src.sin_addr.s_addr != expected_remote_ip_) {
+    if (
+      expected_remote_ip_ != INADDR_NONE &&
+      expected_remote_ip_ != htonl(INADDR_ANY) &&
+      src.sin_addr.s_addr != expected_remote_ip_)
+    {
       continue;
     }
 
-    STM32toPC pkt{};
-    std::memcpy(&pkt, buf, sizeof(STM32toPC));
-    if (pkt.header != kStmToPcHeader) {
+    TelemPacket pkt{};
+    std::memcpy(&pkt, buf, sizeof(TelemPacket));
+    if (pkt.magic0 != kTelemMagic0 || pkt.magic1 != kTelemMagic1) {
+      continue;
+    }
+    if (pkt.chk != computeXorChecksum(buf, sizeof(TelemPacket) - 1)) {
+      bad_checksum_count_.fetch_add(1, std::memory_order_relaxed);
       continue;
     }
 

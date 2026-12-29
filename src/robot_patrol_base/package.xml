@@ -3,7 +3,7 @@
 <package format="3">
   <name>robot_patrol_base</name>
   <version>0.1.0</version>
-  <description>Ethernet UDP driver for 4WD PG45 STM32 base (4 encoders, battery, Razor IMU)</description>
+  <description>Ethernet UDP driver for 4WD PG45 STM32 base (protocol v2: W5500 UDP 5000/5001, 4 encoders, BNO08x IMU, ACS758, M10G GPS)</description>
   <maintainer email="user@example.com">revaldo</maintainer>
   <license>MIT</license>
 

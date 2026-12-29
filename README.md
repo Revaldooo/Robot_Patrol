@@ -182,24 +182,52 @@ Untuk mencoba *mapping* langsung memakai kamera **ZED 2i** via USB (dipegang tan
 
 ### 3. Uji ZED 2i di Laptop Tanpa GPU NVIDIA (CPU Stereo OpenCV + RTAB-Map Stereo)
 Jika laptop/PC tidak memiliki GPU NVIDIA CUDA (mis. AMD Radeon), jalankan node stereo UVC CPU (`zed_open_capture_stereo.py`) bersama `stereo_odometry` + `rtabmap` mode stereo:
-```bash
-cd ~/Documents/robot_patrol && source install/setup.bash
-ros2 launch robot_patrol_nav zed_stereo_cpu_mapping.launch.py resolution:=VGA handheld:=true use_viz:=true
-```
-*(Colokkan ZED 2i ke port USB 3.0; file kalibrasi pabrik `SNxxxx.conf` akan diunduh otomatis ke `~/.ros/zed_calib/` jika terhubung internet. Setelah selesai tekan `Ctrl+C` untuk menyimpan `~/.ros/rtabmap_zed_stereo.db`.)*
+
+* **Mode Handheld (dipegang tangan, tanpa robot):**
+  ```bash
+  cd ~/Documents/robot_patrol && source install/setup.bash
+  ros2 launch robot_patrol_nav zed_stereo_cpu_mapping.launch.py resolution:=VGA handheld:=true use_viz:=true use_rviz:=true
+  ```
+* **Mode Robot Real dari Laptop Non-NVIDIA (`robot_mode:=true`, EKF 4 encoder + BNO08x + Stereo CPU):**
+  ```bash
+  # Terminal 1 — Driver STM32 & URDF:
+  ros2 launch robot_patrol_base base.launch.py
+
+  # Terminal 2 — Mapping Stereo CPU + EKF (ekf_real.yaml) + RViz2 (/map 2D):
+  ros2 launch robot_patrol_nav zed_stereo_cpu_mapping.launch.py robot_mode:=true use_viz:=false use_rviz:=true
+
+  # Terminal 3 — Joystick:
+  ros2 run robot_patrol_nav joystick_teleop.py --ros-args -p max_angular:=3.0
+  ```
+* **Mode Navigasi 2D dengan Peta `.yaml` (`navigation_2d.launch.py` -> `maps/campus_asli.yaml`):**
+  ```bash
+  # Terminal 1 — Driver STM32 & URDF:
+  ros2 launch robot_patrol_base base.launch.py
+
+  # Terminal 2 — Nav2 + map_server (campus_asli.yaml) + EKF + Stereo CPU PointCloud + RViz2:
+  ros2 launch robot_patrol_nav navigation_2d.launch.py map:=$HOME/Documents/robot_patrol/maps/campus_asli.yaml
+
+  # Terminal 3 (opsional) — Joystick atau Patrol GUI:
+  ros2 run robot_patrol_nav joystick_teleop.py --ros-args -p max_angular:=3.0
+  ```
+  *(Secara default `cpu_stereo:=true` untuk laptop tanpa GPU NVIDIA dan `use_rtabmap_loc:=true` memakai `~/.ros/rtabmap_zed_stereo.db` untuk koreksi `map -> odom`; tambahkan `use_rtabmap_loc:=false` jika ingin memakai odometry saja tanpa relokalisasi `.db`, atau `cpu_stereo:=false` saat dijalankan di Jetson dengan `zed_wrapper`.)*
+
+*(Colokkan ZED 2i ke port USB 3.0; file kalibrasi pabrik `SNxxxx.conf` akan diunduh otomatis ke `~/.ros/zed_calib/` jika terhubung internet. Sebelum `Ctrl+C` simpan 2D `.pgm/.yaml` dengan `ros2 run nav2_map_server map_saver_cli -f ~/Documents/robot_patrol/maps/campus_cpu_2d`, lalu `Ctrl+C` untuk menyimpan `~/.ros/rtabmap_zed_stereo.db`.)*
 
 ---
 
-## Pindah ke Robot Real (Jetson Orin Nano + STM32 Ethernet)
+## Pindah ke Robot Real (Jetson / Laptop + STM32 W5500 Ethernet)
 
-Package `robot_patrol_base` menangani komunikasi **UDP Ethernet** antara Jetson/PC (`local_port:=2023`) dan STM32 (`192.168.0.4:2002`) untuk 4 motor PG45 (PWM), 4 encoder, tegangan baterai, E-Stop, dan **Razor IMU** (`/stm32/imu/data`). Referensi struct & kode LwIP sisi STM32 tersedia di `src/robot_patrol_base/stm32_firmware_ref/`.
+Package `robot_patrol_base` berkomunikasi lewat **UDP Ethernet** (`CmdPacket` 9 byte @ 50 Hz ke `192.168.0.50:5000`, `TelemPacket` 77 byte @ 20 Hz ke port lokal `5001`) sesuai firmware `firmware/stm32/`.
+
+> **Konfigurasi IP Ethernet PC/Jetson:** Pastikan interface LAN yang terhubung ke modul W5500 STM32 memiliki IP statik **`192.168.0.28/24`** (karena `PC_IP` di `firmware/stm32/Core/Inc/config.h` ditujukan ke `192.168.0.28:5001`).
 
 1. **Terminal 1 — Jalankan Driver STM32 Ethernet & URDF Robot Real:**
    ```bash
    cd ~/Documents/robot_patrol && source install/setup.bash
    ros2 launch robot_patrol_base base.launch.py
    ```
-   *(Node ini mem-publish `/wheel_odom`, `/stm32/imu/data`, `/stm32/battery_pc`, `/stm32/battery_motor`, `/stm32/estop`, dan mendengarkan `/cmd_vel`.)*
+   *(Node ini mem-publish `/wheel_odom`, `/stm32/imu/data` dari BNO08x, `/stm32/yaw`, `/stm32/current_ch1`, `/stm32/current_ch2`, `/stm32/flags`, `/stm32/estop`, dan `/stm32/gps/fix`, serta mendengarkan `/cmd_vel`.)*
 2. **Terminal 2 — Jalankan Stack Navigasi/Mapping (`use_sim_time:=false`):**
    ```bash
    cd ~/Documents/robot_patrol && source install/setup.bash

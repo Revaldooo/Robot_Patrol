@@ -39,15 +39,15 @@ controller_server:
     general_goal_checker:
       stateful: True
       plugin: "nav2_controller::SimpleGoalChecker"
-      xy_goal_tolerance: 0.30
-      yaw_goal_tolerance: 0.40
+      xy_goal_tolerance: 0.80
+      yaw_goal_tolerance: 0.25
 
     FollowPath:
       plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
       desired_linear_vel: 0.55             # Kecepatan maju patroli
-      lookahead_dist: 0.70                 # Lookahead lebih dekat agar koreksi belok lebih responsif
-      min_lookahead_dist: 0.45
-      max_lookahead_dist: 1.20
+      lookahead_dist: 0.60                 # Lookahead lebih dekat agar robot menempel ke path
+      min_lookahead_dist: 0.35
+      max_lookahead_dist: 0.90
       lookahead_time: 1.0
       use_velocity_scaled_lookahead_dist: true
       min_approach_linear_velocity: 0.15
@@ -62,12 +62,12 @@ controller_server:
       cost_scaling_gain: 1.0
       inflation_cost_scaling_factor: 3.0
       regulated_linear_scaling_min_radius: 0.7
-      regulated_linear_scaling_min_speed: 0.20  # Tetap maju minimal 0.20 m/s saat berbelok/koreksi arah
+      regulated_linear_scaling_min_speed: 0.25  # Tetap maju minimal 0.25 m/s saat berbelok/koreksi arah
       use_rotate_to_heading: true
       allow_reversing: false               # Kamera ZED 2i selalu menghadap ke depan jalur
-      rotate_to_heading_min_angle: 1.57    # ~90 deg: koreksi <90 deg sambil maju, >=90 deg putar dulu
-      rotate_to_heading_angular_vel: 1.0
-      max_angular_accel: 2.5
+      rotate_to_heading_min_angle: 0.52    # ~30 deg: selalu arahkan hidung robot mengikuti arah path dulu jika menyimpang >=30 deg
+      rotate_to_heading_angular_vel: 1.8   # Kecepatan putar tinggi agar torsi belok 4WD cukup mematahkan gesekan diam
+      max_angular_accel: 12.0              # Izinkan lonjakan akselerasi sudut awal agar langsung mematahkan gesekan diam 4WD
       max_robot_pose_search_dist: 10.0
       transform_tolerance: 0.3
 
@@ -82,7 +82,7 @@ local_costmap:
       width: 6
       height: 6
       resolution: 0.05
-      footprint: "[[0.25, 0.20], [0.25, -0.20], [-0.25, -0.20], [-0.25, 0.20]]"
+      footprint: "[[0.25, 0.24], [0.25, -0.24], [-0.25, -0.24], [-0.25, 0.24]]"
       plugins: ["voxel_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
@@ -95,19 +95,19 @@ local_costmap:
         origin_z: 0.0
         z_resolution: 0.05
         z_voxels: 16
-        max_obstacle_height: 1.80
-        mark_threshold: 0
+        max_obstacle_height: 0.60
+        mark_threshold: 2
         observation_sources: pointcloud
         pointcloud:
           topic: /zed/zed_node/point_cloud/cloud_registered
-          max_obstacle_height: 1.80
+          max_obstacle_height: 0.60
           min_obstacle_height: 0.07     # Abaikan permukaan jalan aspal (<7cm), deteksi trotoar (14cm) & rintangan
           clearing: True
           marking: True
           data_type: "PointCloud2"
-          raytrace_max_range: 7.0
+          raytrace_max_range: 4.5
           raytrace_min_range: 0.35
-          obstacle_max_range: 6.0
+          obstacle_max_range: 4.0
           obstacle_min_range: 0.35
       always_send_full_costmap: True
 
@@ -118,7 +118,7 @@ global_costmap:
       publish_frequency: 1.0
       global_frame: map
       robot_base_frame: base_link
-      footprint: "[[0.25, 0.20], [0.25, -0.20], [-0.25, -0.20], [-0.25, 0.20]]"
+      footprint: "[[0.25, 0.24], [0.25, -0.24], [-0.25, -0.24], [-0.25, 0.24]]"
       resolution: 0.05
       track_unknown_space: true
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
@@ -132,14 +132,14 @@ global_costmap:
         observation_sources: pointcloud
         pointcloud:
           topic: /zed/zed_node/point_cloud/cloud_registered
-          max_obstacle_height: 1.80
+          max_obstacle_height: 0.60
           min_obstacle_height: 0.07
           clearing: True
           marking: True
           data_type: "PointCloud2"
-          raytrace_max_range: 7.0
+          raytrace_max_range: 4.5
           raytrace_min_range: 0.35
-          obstacle_max_range: 6.0
+          obstacle_max_range: 4.0
           obstacle_min_range: 0.35
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
@@ -190,9 +190,9 @@ behavior_server:
     robot_base_frame: base_link
     transform_tolerance: 0.3
     simulate_ahead_time: 2.0
-    max_rotational_vel: 0.8
-    min_rotational_vel: 0.3
-    rotational_acc_lim: 2.0
+    max_rotational_vel: 1.6
+    min_rotational_vel: 0.7
+    rotational_acc_lim: 2.5
 
 waypoint_follower:
   ros__parameters:
@@ -210,10 +210,10 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    max_velocity: [0.60, 0.0, 1.20]
-    min_velocity: [-0.30, 0.0, -1.20]
-    max_accel: [1.5, 0.0, 2.5]
-    max_decel: [-1.5, 0.0, -2.5]
+    max_velocity: [0.60, 0.0, 2.00]
+    min_velocity: [-0.30, 0.0, -2.00]
+    max_accel: [1.5, 0.0, 8.0]
+    max_decel: [-1.5, 0.0, -8.0]
     odom_topic: "/odometry/filtered"
     odom_duration: 0.1
     deadband_velocity: [0.0, 0.0, 0.0]
@@ -237,7 +237,7 @@ collision_monitor:
       footprint_topic: "/local_costmap/published_footprint"
       time_before_collision: 1.0
       simulation_time_step: 0.1
-      min_points: 6
+      min_points: 12
       visualize: False
       enabled: True
     observation_sources: ["pointcloud"]
@@ -245,7 +245,7 @@ collision_monitor:
       type: "pointcloud"
       topic: "/zed/zed_node/point_cloud/cloud_registered"
       min_height: 0.07
-      max_height: 1.80
+      max_height: 0.60
       enabled: True
 
 docking_server:
