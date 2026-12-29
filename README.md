@@ -237,3 +237,13 @@ Package `robot_patrol_base` berkomunikasi lewat **UDP Ethernet** (`CmdPacket` 9 
    ros2 launch robot_patrol_nav navigation.launch.py use_sim_time:=false database_path:=~/Documents/robot_patrol/maps/street_patrol.db
    ```
    *(Secara default saat `use_sim_time:=false`, EKF memakai `config/ekf_real.yaml` yang menggabungkan `/wheel_odom` + `/zed/zed_node/odom` + `/stm32/imu/data` Razor IMU.)*
+
+### Mode 1 Launch Lengkap di PC/Jetson GPU NVIDIA (`gpu_robot.launch.py`)
+Jika sudah berjalan di komputer/Jetson dengan **GPU NVIDIA + ZED SDK (`zed_wrapper`)**, seluruh driver STM32, ZED 2i GPU, EKF, dan RTAB-Map/Nav2 bisa dijalankan dari **1 perintah**:
+```bash
+# Mapping + Joystick + RViz2 dalam 1 launch:
+ros2 launch robot_patrol_nav gpu_robot.launch.py mode:=mapping use_joystick:=true use_rviz:=true
+
+# Atau Navigasi Nav2 memakai peta 2D .yaml:
+ros2 launch robot_patrol_nav gpu_robot.launch.py mode:=nav2_2d map:=$HOME/Documents/robot_patrol/maps/campus_asli.yaml use_rviz:=true
+```
