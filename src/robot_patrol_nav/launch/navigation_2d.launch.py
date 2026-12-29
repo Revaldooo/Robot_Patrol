@@ -22,8 +22,9 @@ def _build_nav2_2d_nodes(context, *args, **kwargs):
     video_dev = LaunchConfiguration('video_device').perform(context)
     calib_file = LaunchConfiguration('calib_file').perform(context)
     synthetic_test = LaunchConfiguration('synthetic_test').perform(context).lower() == 'true'
-    use_razor_imu = LaunchConfiguration('use_razor_imu').perform(context).lower() == 'true'
-    use_static_tf = LaunchConfiguration('use_static_tf').perform(context).lower() == 'true'
+    handheld = LaunchConfiguration('handheld').perform(context).lower() == 'true'
+    use_razor_imu = (False if handheld else LaunchConfiguration('use_razor_imu').perform(context).lower() == 'true')
+    use_static_tf = (True if handheld else LaunchConfiguration('use_static_tf').perform(context).lower() == 'true')
     use_rtabmap_loc = LaunchConfiguration('use_rtabmap_loc').perform(context).lower() == 'true'
     use_route_server = LaunchConfiguration('use_route_server').perform(context).lower() == 'true'
     route_graph = LaunchConfiguration('route_graph').perform(context)
@@ -68,12 +69,14 @@ def _build_nav2_2d_nodes(context, *args, **kwargs):
     # 2. Sensor ZED 2i (mode real: CPU stereo OpenCV atau zed_wrapper CUDA)
     if not is_sim:
         if use_static_tf:
+            z_off = '0.0' if handheld else '0.14'
+            x_off = '0.0' if handheld else '0.20'
             actions.append(
                 Node(
                     package='tf2_ros',
                     executable='static_transform_publisher',
                     name='base_to_zed_tf',
-                    arguments=['0.20', '0.0', '0.14', '0.0', '0.0', '0.0', 'base_link', 'zed_camera_link'],
+                    arguments=[x_off, '0.0', z_off, '0.0', '0.0', '0.0', 'base_link', 'zed_camera_link'],
                 )
             )
             actions.append(
@@ -231,6 +234,12 @@ def _build_nav2_2d_nodes(context, *args, **kwargs):
                 'Kp/MaxFeatures': '400',
                 'RGBD/OptimizeMaxError': '3.0',
                 'Rtabmap/DetectionRate': '2.0',
+                **({
+                    'Reg/Force3DoF': 'false',
+                    'Optimizer/GravitySigma': '0.3',
+                    'Grid/NormalsSegmentation': 'true',
+                    'Grid/MaxGroundAngle': '45',
+                } if handheld else {}),
             }
         else:
             if (not is_sim) and zed_v5:
@@ -381,6 +390,7 @@ def generate_launch_description():
         DeclareLaunchArgument('video_device', default_value='auto', description='Path /dev/videoX atau auto'),
         DeclareLaunchArgument('calib_file', default_value='', description='Path opsional file kalibrasi SNxxxx.conf'),
         DeclareLaunchArgument('synthetic_test', default_value='false', description='Set true untuk uji pipeline tanpa kamera fisik'),
+        DeclareLaunchArgument('handheld', default_value='false', description='Set true untuk uji pegang kamera di tangan tanpa STM32/base.launch.py'),
         DeclareLaunchArgument('use_razor_imu', default_value='true', description='Gunakan /stm32/imu/data BNO08x di EKF'),
         DeclareLaunchArgument('use_static_tf', default_value='false', description='Set true hanya jika base.launch.py tidak menjalankan robot_state_publisher'),
         DeclareLaunchArgument('zed_wrapper_v5', default_value='true', description='Format topik zed-ros2-wrapper v5.1+ jika cpu_stereo:=false'),

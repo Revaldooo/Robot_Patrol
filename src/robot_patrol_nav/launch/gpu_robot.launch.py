@@ -13,9 +13,10 @@ from nav2_common.launch import RewrittenYaml
 def _build_gpu_robot(context, *args, **kwargs):
     pkg_dir = get_package_share_directory('robot_patrol_nav')
     mode = LaunchConfiguration('mode').perform(context).strip().lower()
-    use_base = LaunchConfiguration('use_base').perform(context).lower() == 'true'
-    use_joystick = LaunchConfiguration('use_joystick').perform(context).lower() == 'true'
-    use_razor_imu = LaunchConfiguration('use_razor_imu').perform(context).lower() == 'true'
+    handheld = LaunchConfiguration('handheld').perform(context).lower() == 'true'
+    use_base = (False if handheld else LaunchConfiguration('use_base').perform(context).lower() == 'true')
+    use_joystick = (False if handheld else LaunchConfiguration('use_joystick').perform(context).lower() == 'true')
+    use_razor_imu = (False if handheld else LaunchConfiguration('use_razor_imu').perform(context).lower() == 'true')
     use_rtabmap_loc = LaunchConfiguration('use_rtabmap_loc').perform(context).lower() == 'true'
     zed_v5 = LaunchConfiguration('zed_wrapper_v5').perform(context).lower() == 'true'
     cam_name = LaunchConfiguration('camera_name').perform(context)
@@ -38,9 +39,20 @@ def _build_gpu_robot(context, *args, **kwargs):
     actions.append(
         LogInfo(
             msg=f"[gpu_robot] Mode='{mode}' | ZED SDK GPU (zed_wrapper) | "
-                f"base={use_base}, joystick={use_joystick}, razor_imu={use_razor_imu}, v5={zed_v5}"
+                f"handheld={handheld}, base={use_base}, joystick={use_joystick}, razor_imu={use_razor_imu}, v5={zed_v5}"
         )
     )
+
+    if handheld:
+        # Mode pegang tangan (tanpa STM32/URDF): hubungkan base_link ke zed_camera_link & sediakan TF optik
+        actions.append(
+            Node(
+                package='tf2_ros',
+                executable='static_transform_publisher',
+                name='base_to_zed_tf',
+                arguments=['0.0', '0.0', '0.0', '0.0', '0.0', '0.0', 'base_link', f'{cam_name}_camera_link'],
+            )
+        )
 
     # 1. Opsional: Driver STM32 Ethernet + URDF robot_state_publisher
     if use_base:
@@ -92,7 +104,7 @@ def _build_gpu_robot(context, *args, **kwargs):
                 launch_arguments={
                     'camera_model': 'zed2i',
                     'camera_name': cam_name,
-                    'publish_urdf': 'false',
+                    'publish_urdf': 'true' if handheld else 'false',
                     'ros_params_override_path': zed_params,
                 }.items(),
             )
@@ -133,6 +145,19 @@ def _build_gpu_robot(context, *args, **kwargs):
         ('depth/image', f'{ns}/depth/depth_registered'),
         ('odom', '/odometry/filtered'),
     ]
+    handheld_overrides = (
+        {
+            'Reg/Force3DoF': 'false',
+            'Optimizer/GravitySigma': '0.3',
+            'Grid/NormalsSegmentation': 'true',
+            'Grid/MaxGroundAngle': '45',
+            'Grid/MaxObstacleHeight': '2.2',
+            'Grid/FootprintLength': '0.0',
+            'Grid/FootprintWidth': '0.0',
+            'Grid/FootprintHeight': '0.0',
+        }
+        if handheld else {}
+    )
 
     # 5A. Mode Mapping (RTAB-Map SLAM -> ~/.ros/rtabmap.db & /map)
     if mode == 'mapping':
@@ -141,6 +166,7 @@ def _build_gpu_robot(context, *args, **kwargs):
             'database_path': db_path,
             'Mem/IncrementalMemory': 'true',
             'Mem/InitWMWithAllNodes': 'false',
+            **handheld_overrides,
         }
         actions.extend([
             Node(
@@ -215,6 +241,7 @@ def _build_gpu_robot(context, *args, **kwargs):
                                 'Kp/MaxFeatures': '400',
                                 'RGBD/OptimizeMaxError': '3.0',
                                 'Rtabmap/DetectionRate': '2.0',
+                                **handheld_overrides,
                             },
                         ],
                         remappings=rtabmap_base_remappings + [
@@ -260,6 +287,7 @@ def _build_gpu_robot(context, *args, **kwargs):
                             'Kp/MaxFeatures': '400',
                             'RGBD/OptimizeMaxError': '3.0',
                             'Rtabmap/DetectionRate': '2.0',
+                            **handheld_overrides,
                         },
                     ],
                     remappings=rtabmap_base_remappings,
@@ -318,6 +346,7 @@ def generate_launch_description():
             default_value='mapping',
             description='Mode operasi GPU: mapping | nav2_2d | nav_route'
         ),
+        DeclareLaunchArgument('handheld', default_value='false', description='Set true untuk pegang kamera di tangan tanpa STM32/base (6DoF, berlaku untuk mapping maupun nav2)'),
         DeclareLaunchArgument('use_base', default_value='true', description='Jalankan robot_patrol_base (STM32 + URDF) sekaligus'),
         DeclareLaunchArgument('use_joystick', default_value='false', description='Jalankan joystick_teleop.py sekaligus'),
         DeclareLaunchArgument('use_razor_imu', default_value='true', description='Gunakan /stm32/imu/data BNO08x di EKF'),
