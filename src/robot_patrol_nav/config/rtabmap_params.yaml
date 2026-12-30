@@ -25,7 +25,7 @@ rtabmap:
     Grid/Sensor: '1'                # 1 = pakai depth image
     Grid/DepthDecimation: '2'       # Padatkan proyeksi titik depth (160x90) agar tepi trotoar tidak putus-putus
     Grid/RangeMin: '0.35'
-    Grid/RangeMax: '6.0'            # Batas 6.0m agar tepi trotoar tajam & ringan
+    Grid/RangeMax: '4.0'            # Batas 4.0m agar mapping lebih fokus & minim noise jarak jauh
     Grid/CellSize: '0.10'           # Resolusi 10 cm (hemat memori grid ~36% untuk kampus luas)
     Grid/MaxObstacleHeight: '0.55'  # Tinggi robot ~50cm + 15cm margin (0.55m relatif base_link = ~66cm dari tanah)
     Grid/MinGroundHeight: '-0.25'   # Batas bawah tanah relatif base_link (base_link berada 11 cm di atas tanah)

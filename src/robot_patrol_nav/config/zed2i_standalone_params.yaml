@@ -7,11 +7,11 @@
     general:
       camera_name: 'zed'
       camera_model: 'zed2i'
-      grab_resolution: 'VGA'        # Ringan & stabil (bisa diganti 'HD720' di GPU/Orin Nano yang lega)
+      grab_resolution: 'HD720'      # Resolusi lebih tajam untuk GPU RTX 2060
       grab_frame_rate: 15
 
     depth:
-      depth_mode: 'PERFORMANCE'     # Opsi: PERFORMANCE, QUALITY, ULTRA, NEURAL
+      depth_mode: 'ULTRA'          # Opsi: PERFORMANCE, QUALITY, ULTRA, NEURAL
       min_depth: 0.3
       max_depth: 10.0
 
